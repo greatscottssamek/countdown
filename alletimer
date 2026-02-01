@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Event Countdown</title>
+  <style>
+    :root{
+      --bg: #0c0b10;
+      --panel: rgba(20, 18, 28, 0.78);
+      --edge: rgba(255,255,255,.10);
+      --ink: #f3f0e8;
+      --muted: rgba(243,240,232,.70);
+      --accent: #ffcc66; /* warm “label” tone */
+      --shadow: 0 10px 30px rgba(0,0,0,.45);
+      --radius: 16px;
+      --w: 760px; /* max width; will shrink */
+      --h: 140px;
+      --gap: 10px;
+      --tileW: 88px;
+      --tileH: 74px;
+      --font: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    html, body { height: 100%; }
+    body{
+      margin:0;
+      background: transparent;
+      color: var(--ink);
+      font-family: var(--font);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+    }
+
+    /* Narrow, banner-like container */
+    .wrap{
+      width: min(var(--w), 100%);
+      height: var(--h);
+      box-sizing:border-box;
+      padding: 12px 14px;
+      border-radius: var(--radius);
+      background: linear-gradient(180deg, rgba(16,14,22,.92), rgba(10,9,14,.85));
+      border: 1px solid var(--edge);
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Subtle “record” motif on left */
+    .record{
+      position:absolute;
+      left: -22px;
+      top: 50%;
+      width: 160px;
+      height: 160px;
+      transform: translateY(-50%);
+      border-radius: 999px;
+      background:
+        radial-gradient(circle at 50% 50%, rgba(255,255,255,.08) 0 6px, transparent 7px),
+        radial-gradient(circle at 50% 50%, rgba(255,204,102,.20) 0 20px, transparent 21px),
+        repeating-radial-gradient(circle at 50% 50%,
+          rgba(255,255,255,.05) 0 2px,
+          rgba(0,0,0,0) 2px 6px
+        ),
+        radial-gradient(circle at 30% 30%, rgba(255,255,255,.06), rgba(0,0,0,0) 55%),
+        linear-gradient(135deg, rgba(255,255,255,.06), rgba(0,0,0,0) 40%);
+      border: 1px solid rgba(255,255,255,.08);
+      filter: drop-shadow(0 10px 18px rgba(0,0,0,.45));
+      opacity: .95;
+    }
+    .label{
+      position:absolute;
+      left: 36px;
+      top: 50%;
+      width: 44px;
+      height: 44px;
+      transform: translateY(-50%);
+      border-radius: 999px;
+      background: radial-gradient(circle at 40% 35%, rgba(255,255,255,.25), rgba(255,255,255,.08) 35%, rgba(0,0,0,0) 70%),
+                  linear-gradient(180deg, rgba(255,204,102,.85), rgba(255,204,102,.65));
+      border: 1px solid rgba(0,0,0,.35);
+      box-shadow: 0 6px 18px rgba(0,0,0,.35);
+    }
+    .label::after{
+      content:"";
+      position:absolute;
+      inset: 17px;
+      border-radius: 999px;
+      background: rgba(12,11,16,.9);
+      border: 1px solid rgba(0,0,0,.35);
+    }
+
+    .top{
+      display:flex;
+      align-items:baseline;
+      justify-content:space-between;
+      gap: 10px;
+      margin-left: 118px; /* make room for record */
+    }
+    .title{
+      font-size: 14px;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow:hidden;
+      text-overflow: ellipsis;
+      max-width: 60%;
+    }
+    .until{
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .until b{ color: var(--ink); font-weight: 600; }
+
+    .clock{
+      display:flex;
+      align-items:center;
+      gap: var(--gap);
+      margin-top: 10px;
+      margin-left: 118px;
+      flex-wrap: nowrap;
+    }
+
+    /* Flip tile */
+    .tile{
+      width: var(--tileW);
+      height: var(--tileH);
+      border-radius: 14px;
+      background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03));
+      border: 1px solid rgba(255,255,255,.10);
+      position:relative;
+      overflow:hidden;
+      box-shadow: 0 10px 18px rgba(0,0,0,.35);
+    }
+    .tile::before{
+      /* center seam like flip clocks */
+      content:"";
+      position:absolute;
+      left:0; right:0;
+      top: 50%;
+      height: 1px;
+      background: rgba(0,0,0,.45);
+      opacity: .85;
+      transform: translateY(-.5px);
+    }
+
+    .num{
+      position:absolute;
+      inset:0;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 40px;
+      letter-spacing: .04em;
+      color: var(--ink);
+      text-shadow: 0 2px 0 rgba(0,0,0,.35);
+    }
+
+    /* Two layers: current + next */
+    .num.next{
+      transform: translateY(-100%);
+    }
+
+    /* Triggered on change */
+    .flip .num.curr{
+      animation: flipOut 520ms cubic-bezier(.2,.8,.2,1) forwards;
+      transform-origin: 50% 50%;
+    }
+    .flip .num.next{
+      animation: flipIn 520ms cubic-bezier(.2,.8,.2,1) forwards;
+      transform-origin: 50% 50%;
+    }
+
+    @keyframes flipOut{
+      0%   { transform: translateY(0%); filter: brightness(1); }
+      100% { transform: translateY(100%); filter: brightness(.8); }
+    }
+    @keyframes flipIn{
+      0%   { transform: translateY(-100%); filter: brightness(.85); }
+      100% { transform: translateY(0%); filter: brightness(1); }
+    }
+
+    .unit{
+      margin-top: 6px;
+      font-size: 11px;
+      color: var(--muted);
+      text-align:center;
+      letter-spacing: .22em;
+      text-transform: uppercase;
+      user-select:none;
+    }
+
+    .group{
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      gap: 6px;
+    }
+
+    .sep{
+      width: 8px;
+      height: var(--tileH);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      color: rgba(243,240,232,.45);
+      font-size: 18px;
+      user-select:none;
+    }
+
+    /* Optional tiny progress bar along bottom */
+    .progress{
+      position:absolute;
+      left:0; right:0; bottom:0;
+      height: 4px;
+      background: rgba(255,255,255,.06);
+    }
+    .bar{
+      height:100%;
+      width: 0%;
+      background: linear-gradient(90deg, rgba(255,204,102,.0), rgba(255,204,102,.9));
+      transition: width 500ms linear;
+    }
+
+    /* Make it extra narrow on small embeds */
+    @media (max-width: 560px){
+      :root{ --tileW: 74px; --tileH: 68px; }
+      .wrap{ height: 132px; }
+      .num{ font-size: 34px; }
+      .title{ max-width: 52%; }
+      .record{ width: 140px; height: 140px; }
+      .top, .clock{ margin-left: 104px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap" role="img" aria-label="Countdown timer">
+    <div class="record" aria-hidden="true"></div>
+    <div class="label" aria-hidden="true"></div>
+
+    <div class="top">
+      <div class="title">Event Countdown</div>
+      <div class="until">Ends <b>Feb 8, 2026 • 1:00 PM CST</b></div>
+    </div>
+
+    <div class="clock" id="clock">
+      <!-- Days -->
+      <div class="group">
+        <div class="tile" data-unit="days">
+          <div class="num curr">00</div>
+          <div class="num next">00</div>
+        </div>
+        <div class="unit">Days</div>
+      </div>
+
+      <div class="sep">:</div>
+
+      <!-- Hours -->
+      <div class="group">
+        <div class="tile" data-unit="hours">
+          <div class="num curr">00</div>
+          <div class="num next">00</div>
+        </div>
+        <div class="unit">Hrs</div>
+      </div>
+
+      <div class="sep">:</div>
+
+      <!-- Minutes -->
+      <div class="group">
+        <div class="tile" data-unit="minutes">
+          <div class="num curr">00</div>
+          <div class="num next">00</div>
+        </div>
+        <div class="unit">Min</div>
+      </div>
+
+      <div class="sep">:</div>
+
+      <!-- Seconds -->
+      <div class="group">
+        <div class="tile" data-unit="seconds">
+          <div class="num curr">00</div>
+          <div class="num next">00</div>
+        </div>
+        <div class="unit">Sec</div>
+      </div>
+    </div>
+
+    <div class="progress" aria-hidden="true">
+      <div class="bar" id="bar"></div>
+    </div>
+  </div>
+
+  <script>
+    // Fixed event window in America/Chicago (CST, UTC-06:00 in February)
+    const START = new Date("2026-02-01T13:00:00-06:00");
+    const END   = new Date("2026-02-08T13:00:00-06:00");
+
+    const tiles = Array.from(document.querySelectorAll(".tile"));
+    const bar = document.getElementById("bar");
+
+    const pad2 = (n) => String(n).padStart(2, "0");
+
+    function split(ms){
+      const total = Math.max(0, ms);
+      const s = Math.floor(total / 1000);
+      const days = Math.floor(s / 86400);
+      const hours = Math.floor((s % 86400) / 3600);
+      const minutes = Math.floor((s % 3600) / 60);
+      const seconds = Math.floor(s % 60);
+      return { days, hours, minutes, seconds };
+    }
+
+    const last = { days: null, hours: null, minutes: null, seconds: null };
+
+    function flipTo(tile, value){
+      const curr = tile.querySelector(".num.curr");
+      const next = tile.querySelector(".num.next");
+
+      if (curr.textContent === value) return;
+
+      next.textContent = value;
+      tile.classList.remove("flip");
+      // force reflow to restart animation
+      void tile.offsetWidth;
+      tile.classList.add("flip");
+
+      // After flip, set current to new value
+      setTimeout(() => {
+        curr.textContent = value;
+        tile.classList.remove("flip");
+        next.textContent = value;
+      }, 540);
+    }
+
+    function tick(){
+      const now = new Date();
+
+      // Countdown to END (always)
+      const remaining = END - now;
+      const t = split(remaining);
+
+      // Update tiles with flip only when value changes
+      for (const tile of tiles){
+        const unit = tile.getAttribute("data-unit");
+        let v = t[unit];
+
+        // days can be 3+ digits; keep it tight but readable
+        const text = (unit === "days") ? String(v).padStart(2, "0") : pad2(v);
+
+        if (last[unit] !== text){
+          flipTo(tile, text);
+          last[unit] = text;
+        }
+      }
+
+      // Optional progress bar from START -> END
+      const span = END - START;
+      const done = Math.min(1, Math.max(0, (now - START) / span));
+      bar.style.width = (done * 100).toFixed(1) + "%";
+
+      // When over, freeze at 00:00:00:00 and change title
+      if (remaining <= 0){
+        document.querySelector(".title").textContent = "Event Started";
+      } else if (now < START){
+        document.querySelector(".title").textContent = "Countdown (Starts Feb 1 • 1:00 PM CST)";
+      } else {
+        document.querySelector(".title").textContent = "Event Countdown";
+      }
+    }
+
+    tick();
+    setInterval(tick, 250);
+  </script>
+</body>
+</html>
